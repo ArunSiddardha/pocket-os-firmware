@@ -67,6 +67,11 @@
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
 
+#ifdef POCKETOS
+#include "pocketos/core/BootGuard.h"
+#include "pocketos/net/Bridge.h"
+#endif
+
 #if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
 // The default 8 KB stack overflows inside FreeType's FT_Open_Face / variable-font
@@ -591,6 +596,10 @@ static bool holdSleepWhileUsbPowered() {
 
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
+#ifdef POCKETOS
+  pocketos::bootguard::beforeSleep();
+  pocketos::Bridge::get().release();
+#endif
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
@@ -698,6 +707,9 @@ void setupDisplayAndFonts(bool seamless = false) {
 
 void setup() {
   BoardConfig::holdPowerRails();
+#ifdef POCKETOS
+  pocketos::bootguard::begin();
+#endif
 
 #ifdef ENABLE_SERIAL_LOG
 #ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
@@ -758,6 +770,12 @@ void setup() {
   const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
                                     !BoardConfig::isPicco() && mappedInputManager.isPressed(recoveryButton);
 
+#ifdef POCKETOS
+  // Right + Power starts the firmware in the other slot. This returns only when there is none that works, and then the
+  // SD card picker below can put one there.
+  if (recoveryFirmwareMode) pocketos::bootguard::switchToOther();
+#endif
+
   halTiltSensor.begin();
   halClock.begin();
 
@@ -771,6 +789,9 @@ void setup() {
   // We need 6 open files concurrently when parsing a new chapter
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
+#ifdef POCKETOS
+    pocketos::bootguard::cardMissing();
+#endif
     setupDisplayAndFonts(isSilentReboot);
     activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
     return;
@@ -1002,6 +1023,9 @@ static bool parseSerialNumber(const char* start, const char* end, long& value) {
 #endif
 
 void loop() {
+#ifdef POCKETOS
+  pocketos::bootguard::tick();
+#endif
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;

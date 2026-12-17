@@ -101,5 +101,9 @@ class HomeActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+#ifdef POCKETOS
+  bool isHomeActivity() const override { return false; }  // the home gesture leads to Pocket OS
+#else
   bool isHomeActivity() const override { return true; }
+#endif
 };

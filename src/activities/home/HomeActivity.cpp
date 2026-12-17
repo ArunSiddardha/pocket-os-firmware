@@ -408,6 +408,14 @@ void HomeActivity::loop() {
     return;
   }
 
+#ifdef POCKETOS
+  // This is the Books screen, one level below Pocket OS.
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    activityManager.goHome();
+    return;
+  }
+#endif
+
   // Back is otherwise unused on the home menu: open the most recently read
   // book directly (recentBooks is most-recent-first and already pruned of
   // files missing from the SD card).

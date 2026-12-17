@@ -14,6 +14,9 @@
 
 #include "FirmwareBoardTag.h"
 #include "OtaBootSwitch.h"
+#ifdef POCKETOS
+#include "pocketos/core/BootGuard.h"
+#endif
 
 namespace firmware_flash {
 
@@ -273,6 +276,9 @@ Result validateImageFile(const char* sdPath, size_t partitionSize) {
 }
 
 Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx, bool alreadyValidated) {
+#ifdef POCKETOS
+  if (!pocketos::bootguard::mayReplaceOther()) return Result::NO_PARTITION;  // it holds CrossPoint, the way back
+#endif
   // Resolve destination first so we can size-check during validation. The full image-integrity
   // pass below verifies header, segment table, XOR checksum and SHA256 trailer end-to-end before
   // we touch otadata, so a truncated/corrupted .bin can never become the next boot target.

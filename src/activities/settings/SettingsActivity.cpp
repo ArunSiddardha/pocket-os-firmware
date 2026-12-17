@@ -30,6 +30,9 @@
 #include "OtaUpdateActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
+#ifdef POCKETOS
+#include "pocketos/core/BootGuard.h"
+#endif
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
@@ -208,7 +211,17 @@ void SettingsActivity::rebuildSettings() {
   // asset isn't published yet just report no update available. The Picco's
   // stock layout has one app slot (partitions_picco.csv), so it cannot update
   // itself either way.
-  if (!BoardConfig::isPicco()) {
+#ifdef POCKETOS
+  // Both updaters write to the other slot. While that holds CrossPoint, the way back, neither is offered. Afterwards the
+  // one for the SD card is, so CrossPoint can be put back from there.
+  constexpr bool canUpdate = false;
+  if (pocketos::bootguard::other() != pocketos::bootguard::Other::CrossPoint) {
+    addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
+  }
+#else
+  const bool canUpdate = !BoardConfig::isPicco();
+#endif
+  if (canUpdate) {
     addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
   }

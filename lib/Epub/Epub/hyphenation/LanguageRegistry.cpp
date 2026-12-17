@@ -6,8 +6,9 @@
 #include <array>
 
 #include "HyphenationCommon.h"
-#include "generated/hyph-de.trie.h"
 #include "generated/hyph-en.trie.h"
+#ifndef POCKETOS_ENGLISH_ONLY  // the other patterns take 500 KB of the image
+#include "generated/hyph-de.trie.h"
 #include "generated/hyph-es.trie.h"
 #include "generated/hyph-fi.trie.h"
 #include "generated/hyph-fr.trie.h"
@@ -17,11 +18,13 @@
 #include "generated/hyph-ru.trie.h"
 #include "generated/hyph-sv.trie.h"
 #include "generated/hyph-uk.trie.h"
+#endif
 
 namespace {
 
 // English hyphenation patterns (3/3 minimum prefix/suffix length)
 LanguageHyphenator englishHyphenator(en_patterns, isLatinLetter, 3, 3);
+#ifndef POCKETOS_ENGLISH_ONLY
 LanguageHyphenator frenchHyphenator(fr_patterns, isLatinLetter);
 LanguageHyphenator germanHyphenator(de_patterns, isLatinLetter);
 LanguageHyphenator russianHyphenator(ru_patterns, isCyrillicLetter);
@@ -33,9 +36,18 @@ LanguageHyphenator polishHyphenator(pl_patterns, isLatinLetter);
 LanguageHyphenator finnishHyphenator(fi_patterns, isLatinLetter);
 LanguageHyphenator portugueseHyphenator(pt_patterns, isLatinLetter);
 
+#endif
+
+#ifdef POCKETOS_ENGLISH_ONLY
+using EntryArray = std::array<LanguageEntry, 1>;
+#else
 using EntryArray = std::array<LanguageEntry, 11>;
+#endif
 
 const EntryArray& entries() {
+#ifdef POCKETOS_ENGLISH_ONLY
+  static const EntryArray kEntries = {{{"english", "en", &englishHyphenator}}};
+#else
   static const EntryArray kEntries = {{{"english", "en", &englishHyphenator},
                                        {"french", "fr", &frenchHyphenator},
                                        {"german", "de", &germanHyphenator},
@@ -47,6 +59,7 @@ const EntryArray& entries() {
                                        {"ukrainian", "uk", &ukrainianHyphenator},
                                        {"finnish", "fi", &finnishHyphenator},
                                        {"portuguese", "pt", &portugueseHyphenator}}};
+#endif
   return kEntries;
 }
 

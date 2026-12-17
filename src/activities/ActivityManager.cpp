@@ -24,6 +24,10 @@
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
+#ifdef POCKETOS
+#include "pocketos/apps/Apps.h"
+#include "pocketos/core/Alerts.h"
+#endif
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -130,7 +134,16 @@ void ActivityManager::loop() {
 
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
   if (currentActivity && pendingAction == PendingAction::None) {
-    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {
+    bool brushed = false;
+#ifdef POCKETOS
+    // The Home key sits right under the screen. A finger that has just touched the lowest row did not mean it.
+    static unsigned long touchedAt = 0;
+    int touchX = 0;
+    int touchY = 0;
+    if (mappedInput.wasScreenTouchPressed(touchX, touchY)) touchedAt = millis();
+    brushed = BoardConfig::hasHomeKey() && touchedAt && millis() - touchedAt < 700;
+#endif
+    if (!currentActivity->isHomeActivity() && !brushed && mappedInput.wasHomeGesture()) {
       if (currentActivity->handleHomeGesture()) {
         return;
       }
@@ -160,6 +173,11 @@ void ActivityManager::loop() {
 
     // Note: do not hold a lock here, the loop() method must be responsible for acquire one if needed
     currentActivity->loop();
+#ifdef POCKETOS
+    if (pendingAction == PendingAction::None) {
+      if (auto alert = pocketos::alerts::tick(currentActivity->name, renderer, mappedInput)) pushActivity(std::move(alert));
+    }
+#endif
   }
 
   while (pendingAction != PendingAction::None) {
@@ -389,6 +407,12 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
     }
   }
+#ifdef POCKETOS
+  if (initialMenuItem == HomeMenuItem::NONE || initialMenuItem == HomeMenuItem::SETTINGS_MENU) {
+    replaceActivity(pocketos::homeScreen(renderer, mappedInput));
+    return;
+  }
+#endif
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;

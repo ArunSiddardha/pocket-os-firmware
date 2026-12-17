@@ -137,6 +137,9 @@ bool OtaUpdater::isUpdateNewer() const {
 const std::string& OtaUpdater::getLatestVersion() const { return latestVersion; }
 
 OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgress, void* ctx) {
+#ifdef POCKETOS
+  return INTERNAL_UPDATE_ERROR;  // the other slot holds CrossPoint, the way back
+#endif
   if (!isUpdateNewer()) {
     return UPDATE_OLDER_ERROR;
   }
