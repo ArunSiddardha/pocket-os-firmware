@@ -164,8 +164,8 @@ class PromptScreen final : public Activity {
     int y = 0;
     if (mappedInput.wasScreenTapped(x, y)) {
       const int across = along(x, y);
-      if (setup.style == FewWords && !setup.byItself) {
-        step(across < 30 ? -1 : 1);
+      if (!setup.byItself) {  // by hand: one line, a few words or a page on, at his own pace
+        byHand(across < 30 ? -1 : 1);
       } else if (across < 30) {
         turn(-1);
       } else if (across >= 70 || !setup.byItself) {
@@ -180,8 +180,8 @@ class PromptScreen final : public Activity {
       if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Right) faster(10);
       if (swipe == MappedInputManager::SwipeDir::Down || swipe == MappedInputManager::SwipeDir::Left) faster(-10);
     }
-    ButtonNavigator::onNextPress([this] { turn(1); });
-    ButtonNavigator::onPreviousPress([this] { turn(-1); });
+    ButtonNavigator::onNextPress([this] { setup.byItself ? turn(1) : byHand(1); });
+    ButtonNavigator::onPreviousPress([this] { setup.byItself ? turn(-1) : byHand(-1); });
   }
 
   void render(RenderLock&&) override {
@@ -193,7 +193,7 @@ class PromptScreen final : public Activity {
         memcpy(renderer.getFrameBuffer(), pictures[page].data(), PAGE_BYTES);
       }
       renderer.setOrientation(FACING[setup.stand]);
-      if (setup.style == LineByLine && setup.byItself && lineStep) {  // in the margin, beside the line to read now
+      if (setup.style == LineByLine && lineStep) {  // in the margin, beside the line to read now
         const int x = setup.mirror ? renderer.getScreenWidth() - 11 : 2;
         renderer.fillRect(x, lineTop + static_cast<int>(part) * lineStep + 6, 9, lineStep - 8);
       }
@@ -275,6 +275,8 @@ class PromptScreen final : public Activity {
     }
     return before * 1000 / std::max(1, all);
   }
+
+  void byHand(const int by) { setup.style == WholePage ? turn(by) : step(by); }
 
   size_t shownParts() const { return setup.style == WholePage || page >= parts.size() ? 1 : parts[page].size(); }
 
@@ -457,7 +459,7 @@ class PromptSetup final : public PocketList {
         setup.mirror = !setup.mirror;
         break;
       case 5:
-        setup.byItself = !setup.byItself;
+        setup.byItself = !setup.byItself;  // "Moves on": by itself, or when he taps
         break;
       case 6:
         setup.speed = setup.speed >= 200 ? 100 : setup.speed / 10 * 10 + 10;
@@ -477,11 +479,11 @@ class PromptSetup final : public PocketList {
     next.push_back({.label = "Text size", .value = SIZES[setup.size].label});
     next.push_back({.label = "Reader stands", .value = STANDS[setup.stand].label});
     next.push_back({.label = "Mirrored, for glass", .toggle = true, .checked = setup.mirror});
-    next.push_back({.label = "Run by itself", .section = "Pace", .toggle = true, .checked = setup.byItself});
+    next.push_back({.label = "Moves on", .value = setup.byItself ? "By itself" : "When I tap", .section = "Pace"});
     if (setup.byItself) next.push_back({.label = "Words a minute", .value = std::to_string(setup.speed)});
     setRows(std::move(next));
     setNote(setup.byItself ? "It runs by itself after Start. Tap the middle to pause, and the sides to turn a page. Swipe while paused to change the speed."
-                           : "Tap the left side to go back, and anywhere else to go on.");
+                           : "Tap anywhere to move on, or the left side to go back. The side buttons do the same.");
   }
 };
 
