@@ -39,7 +39,7 @@ struct Setup {
   int size = 1;  // Medium
   int stand = 0;
   bool mirror = false;
-  bool byItself = true;
+  bool byItself = false;  // a tap turns the page, at his own pace
   int speed = 140;  // words a minute
   int style = WholePage;
 
@@ -50,18 +50,19 @@ struct Setup {
     if (!Bridge::cached(SAVED, body, when) || deserializeJson(doc, body)) return;
     // Choices saved before 0.1.11 knew no Small size, and had Line by line and Large as defaults. Those defaults become
     // Whole page and Medium, which fit more words; a size picked on purpose stays.
-    const bool before = (doc["v"] | 1) < 2;
+    const int v = doc["v"] | 1;
+    const bool before = v < 2;
     const int saved = doc["size"] | 1;
     size = std::clamp(before ? (saved == 1 ? 1 : saved + 1) : saved, 0, 3);
     stand = std::clamp(doc["stand"] | 0, 0, 3);
     mirror = doc["mirror"] | false;
-    byItself = doc["by_itself"] | true;
+    byItself = v >= 3 && (doc["by_itself"] | false);  // before 0.1.12 it ran by itself unless he changed that
     style = before ? WholePage : std::clamp(doc["style"] | 0, 0, 2);
     speed = std::clamp(doc["speed"] | 140, SLOWEST, FASTEST);
   }
   void save() const {
     JsonDocument doc;
-    doc["v"] = 2;
+    doc["v"] = 3;
     doc["size"] = size;
     doc["stand"] = stand;
     doc["mirror"] = mirror;
