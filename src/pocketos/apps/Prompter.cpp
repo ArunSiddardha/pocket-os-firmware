@@ -25,7 +25,7 @@ constexpr int BAR_STEPS = 20;
 struct Choice {
   const char *id, *label;
 };
-constexpr Choice SIZES[] = {{"medium", "Medium"}, {"large", "Large"}, {"huge", "Huge"}};
+constexpr Choice SIZES[] = {{"small", "Small"}, {"medium", "Medium"}, {"large", "Large"}, {"huge", "Huge"}};
 constexpr Choice STANDS[] = {
     {"upright", "Upright"}, {"sideways", "Sideways"}, {"upside-down", "Upside down"}, {"other-side", "Sideways, other way"}};
 constexpr Choice STYLES[] = {{"page", "Whole page"}, {"page", "Line by line"}, {"few", "A few words"}};
@@ -36,27 +36,32 @@ constexpr int SLOWEST = 80;
 constexpr int FASTEST = 240;
 
 struct Setup {
-  int size = 1;
+  int size = 1;  // Medium
   int stand = 0;
   bool mirror = false;
   bool byItself = true;
   int speed = 140;  // words a minute
-  int style = LineByLine;
+  int style = WholePage;
 
   void load() {
     std::string body;
     time_t when = 0;
     JsonDocument doc;
     if (!Bridge::cached(SAVED, body, when) || deserializeJson(doc, body)) return;
-    size = std::clamp(doc["size"] | 1, 0, 2);
+    // Choices saved before 0.1.11 knew no Small size, and had Line by line and Large as defaults. Those defaults become
+    // Whole page and Medium, which fit more words; a size picked on purpose stays.
+    const bool before = (doc["v"] | 1) < 2;
+    const int saved = doc["size"] | 1;
+    size = std::clamp(before ? (saved == 1 ? 1 : saved + 1) : saved, 0, 3);
     stand = std::clamp(doc["stand"] | 0, 0, 3);
     mirror = doc["mirror"] | false;
     byItself = doc["by_itself"] | true;
-    style = std::clamp(doc["style"] | 1, 0, 2);
+    style = before ? WholePage : std::clamp(doc["style"] | 0, 0, 2);
     speed = std::clamp(doc["speed"] | 140, SLOWEST, FASTEST);
   }
   void save() const {
     JsonDocument doc;
+    doc["v"] = 2;
     doc["size"] = size;
     doc["stand"] = stand;
     doc["mirror"] = mirror;
@@ -450,7 +455,7 @@ class PromptSetup final : public PocketList {
         setup.style = (setup.style + 1) % 3;
         break;
       case 2:
-        setup.size = (setup.size + 1) % 3;
+        setup.size = (setup.size + 1) % 4;
         break;
       case 3:
         setup.stand = (setup.stand + 1) % 4;

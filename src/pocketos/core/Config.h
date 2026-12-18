@@ -6,7 +6,7 @@
 // read it, so a lost reader has to be revoked on the Mac.
 namespace pocketos {
 
-inline constexpr const char* VERSION = "Pocket OS 0.1.10";
+inline constexpr const char* VERSION = "Pocket OS 0.1.11";
 
 struct Config {
   std::string host;
